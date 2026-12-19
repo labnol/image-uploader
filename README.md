@@ -2,7 +2,7 @@
 
 A small service that stores images in a Cloud Storage bucket and answers each upload with `{ url, width, height }`. It was built for the images in [@labnol/email-editor](https://github.com/labnol/email-editor), and works for any app that needs public image links.
 
-The browser never calls it. The page hands each image to your own server, such as the [Apps Script upload relay](apps-script/README.md), which sends it here with a shared secret, so the service's URL and the secret never reach the page.
+The browser never calls it. The page hands each image to your own server, such as the [Apps Script upload relay](apps-script/README.md) or [your app's server](#from-your-own-server), which sends it here with a shared secret, so the service's URL and the secret never reach the page.
 
 ```mermaid
 sequenceDiagram
@@ -91,7 +91,7 @@ cp deploy.env.example deploy.env
 
 Cloud Build builds the `Dockerfile`, so you don't need Docker. The service is deployed with `--allow-unauthenticated` because Apps Script can't sign in to Cloud Run, so the service checks the secret itself. The script prints the service's URLs. Run it again to deploy a change. A variable set in the shell wins over the file, as in `REGION=europe-west1 ./deploy.sh`.
 
-**6. Set up the [Apps Script upload relay](apps-script/README.md).**
+**6. Set up the [Apps Script upload relay](apps-script/README.md),** or a route in [your own server](#from-your-own-server).
 
 ### Settings
 
@@ -104,6 +104,38 @@ Cloud Build builds the `Dockerfile`, so you don't need Docker. The service is de
 | `MAX_UPLOAD_MB`   | `10`                         | Optional: the largest upload. Pass the same to the editor as `maxImageSize`.            |
 
 `deploy.sh` also reads `PROJECT` and `REGION`, and optionally `SECRET_NAME` (default `email-images-upload-secret`), `SERVICE` (default `email-images`), `SERVICE_ACCOUNT` and `MAX_INSTANCES` (default 10, to limit the cost of a flood).
+
+## From your own server
+
+A web app, such as a React app on Cloud Run, uploads through a route on its own server, which adds the secret. Give that server `UPLOAD_SERVICE_URL` (the URL `deploy.sh` prints, without `/upload`) and `UPLOAD_SECRET`, both from Secret Manager. In Express:
+
+```js
+// requireUser is your own sign-in check: without one, anyone could upload through this route
+app.post('/api/upload', requireUser, express.raw({ type: () => true, limit: '10mb' }), async (request, response) => {
+  const result = await fetch(`${process.env.UPLOAD_SERVICE_URL}/upload?folder=forms`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.UPLOAD_SECRET}`, 'Content-Type': 'application/octet-stream' },
+    body: request.body,
+  });
+  response.status(result.status).json(await result.json());
+});
+```
+
+The page sends the file as it is:
+
+```jsx
+const uploadImage = async (file) => {
+  const response = await fetch('/api/upload', { method: 'POST', body: file });
+  const body = await response.json();
+  // The editor shows the message through onError
+  if (!response.ok) throw new Error(body.error);
+  return body;
+};
+
+<EmailEditor value={html} onChange={setHtml} onUploadImage={uploadImage} maxImageSize={10 * 1024 * 1024} />;
+```
+
+To keep an email's images, have the server send `POST /touch` with the secret and `{ "urls": [...] }`, the email's image URLs, whenever the email is saved or sent.
 
 ## One folder per app
 
