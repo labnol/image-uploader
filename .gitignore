@@ -1,0 +1,7 @@
+node_modules
+deploy.env
+.DS_Store
+
+# AI agent skills and worktrees, local to each machine
+.agents/
+.claude/

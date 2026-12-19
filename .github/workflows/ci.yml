@@ -1,0 +1,17 @@
+name: CI
+
+# By hand only, from the Actions tab: `npm run check` runs the same checks locally before pushing
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check

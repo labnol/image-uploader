@@ -1,0 +1,16 @@
+node_modules
+tests
+README.md
+lifecycle.json
+Dockerfile
+.dockerignore
+.gcloudignore
+.gitignore
+deploy.sh
+deploy.env
+deploy.env.example
+apps-script
+.github
+eslint.config.js
+.prettierignore
+LICENSE
