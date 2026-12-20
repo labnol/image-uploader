@@ -1,32 +1,31 @@
 #!/usr/bin/env bash
 # Build and deploy the upload service to Cloud Run from the command line.
 #
-#   cp deploy.env.example deploy.env   # once: fill in your project, bucket and origins
+#   cp .env.example .env   # once: fill in your project, bucket and secret
 #   ./deploy.sh
 #
-# Settings come from deploy.env, or from the environment, which wins. Cloud Build builds the Dockerfile in this
+# Settings come from .env, or from the environment, which wins. Cloud Build builds the Dockerfile in this
 # folder, so Docker is not needed on this machine. Run the one-time setup in README.md first.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [[ -f deploy.env ]]; then
+if [[ -f .env ]]; then
   # Values already in the environment win over the file
   while IFS='=' read -r name value; do
     [[ -z "$name" || "$name" == \#* ]] && continue
     [[ -z "${!name:-}" ]] && export "$name=$value"
-  done < deploy.env
+  done < .env
 fi
 
-: "${PROJECT:?Set PROJECT in deploy.env}"
-: "${REGION:?Set REGION in deploy.env}"
-: "${BUCKET:?Set BUCKET in deploy.env}"
+: "${PROJECT:?Set PROJECT in .env}"
+: "${REGION:?Set REGION in .env}"
+: "${BUCKET:?Set BUCKET in .env}"
+: "${UPLOAD_SECRET:?Set UPLOAD_SECRET in .env}"
 SERVICE="${SERVICE:-email-images}"
 SERVICE_ACCOUNT="${SERVICE_ACCOUNT:-email-images@${PROJECT}.iam.gserviceaccount.com}"
 MAX_INSTANCES="${MAX_INSTANCES:-10}"
-# The Secret Manager secret holding the shared secret; see README.md
-SECRET_NAME="${SECRET_NAME:-email-images-upload-secret}"
 
-env_vars="^|^BUCKET=${BUCKET}"
+env_vars="^|^BUCKET=${BUCKET}|UPLOAD_SECRET=${UPLOAD_SECRET}"
 [[ -n "${FOLDERS:-}" ]] && env_vars+="|FOLDERS=${FOLDERS}"
 [[ -n "${PUBLIC_BASE_URL:-}" ]] && env_vars+="|PUBLIC_BASE_URL=${PUBLIC_BASE_URL}"
 [[ -n "${MAX_WIDTH:-}" ]] && env_vars+="|MAX_WIDTH=${MAX_WIDTH}"
@@ -35,7 +34,7 @@ env_vars="^|^BUCKET=${BUCKET}"
 echo "Deploying ${SERVICE} to ${PROJECT} (${REGION})"
 
 # --allow-unauthenticated: Apps Script can't sign in to Cloud Run, so the service is reachable and checks the
-# shared secret itself. The secret comes from Secret Manager, so it isn't stored in the service's settings.
+# shared secret itself.
 # --max-instances caps the cost if someone floods it. Resizing a large image takes memory, so each instance
 # gets 1 GiB and handles at most 20 uploads at once.
 gcloud run deploy "$SERVICE" \
@@ -45,7 +44,6 @@ gcloud run deploy "$SERVICE" \
   --service-account "$SERVICE_ACCOUNT" \
   --allow-unauthenticated \
   --set-env-vars "$env_vars" \
-  --set-secrets "UPLOAD_SECRET=${SECRET_NAME}:latest" \
   --memory 1Gi \
   --concurrency 20 \
   --cpu 1 \

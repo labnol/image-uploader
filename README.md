@@ -69,21 +69,15 @@ gcloud iam roles create emailImages --project=PROJECT --title="Email images" --p
 gcloud storage buckets add-iam-policy-binding gs://BUCKET --member=serviceAccount:email-images@PROJECT.iam.gserviceaccount.com --role=projects/PROJECT/roles/emailImages
 ```
 
-**4. Create the secret** in Secret Manager and let the service account read it:
+**4. Fill in `.env`.** Copy the example, then fill in your project, region and bucket. Set `UPLOAD_SECRET` to the output of `openssl rand -hex 32`. Git and `gcloud` both ignore `.env`, so it's neither committed nor uploaded with the code.
 
 ```bash
-openssl rand -hex 32 | tr -d '\n' | gcloud secrets create email-images-upload-secret --project=PROJECT --data-file=-
+cp .env.example .env
 ```
 
-```bash
-gcloud secrets add-iam-policy-binding email-images-upload-secret --project=PROJECT --member=serviceAccount:email-images@PROJECT.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
-```
+`deploy.sh` sets the secret as an environment variable on the service, so anyone who can view the service in the Cloud console can read it. Keep that access to the people who manage the service.
 
-**5. Deploy.** Copy the settings file and fill it in. It isn't committed and holds no secrets.
-
-```bash
-cp deploy.env.example deploy.env
-```
+**5. Deploy.**
 
 ```bash
 ./deploy.sh
@@ -103,11 +97,11 @@ Cloud Build builds the `Dockerfile`, so you don't need Docker. The service is de
 | `MAX_WIDTH`       | `1200`                       | Optional: wider images are scaled down to this many pixels.                             |
 | `MAX_UPLOAD_MB`   | `10`                         | Optional: the largest upload. Pass the same to the editor as `maxImageSize`.            |
 
-`deploy.sh` also reads `PROJECT` and `REGION`, and optionally `SECRET_NAME` (default `email-images-upload-secret`), `SERVICE` (default `email-images`), `SERVICE_ACCOUNT` and `MAX_INSTANCES` (default 10, to limit the cost of a flood).
+`deploy.sh` also reads `PROJECT`, `REGION` and `UPLOAD_SECRET`, and optionally `SERVICE` (default `email-images`), `SERVICE_ACCOUNT` and `MAX_INSTANCES` (default 10, to limit the cost of a flood).
 
 ## From your own server
 
-A web app, such as a React app on Cloud Run, uploads through a route on its own server, which adds the secret. Give that server `UPLOAD_SERVICE_URL` (the URL `deploy.sh` prints, without `/upload`) and `UPLOAD_SECRET`, both from Secret Manager. In Express:
+A web app, such as a React app on Cloud Run, uploads through a route on its own server, which adds the secret. Give that server `UPLOAD_SERVICE_URL` (the URL `deploy.sh` prints, without `/upload`) and `UPLOAD_SECRET` in its environment. In Express:
 
 ```js
 // requireUser is your own sign-in check: without one, anyone could upload through this route
@@ -139,7 +133,7 @@ To keep an email's images, have the server send `POST /touch` with the secret an
 
 ## One folder per app
 
-Several apps can share one service and bucket, each with its own folder. Set `FOLDERS=mail-merge,forms` in `deploy.env` and deploy. Each upload then names its folder, as `POST /upload?folder=forms`, and any other folder is refused. The Apps Script relay sends the `UPLOAD_FOLDER` Script Property.
+Several apps can share one service and bucket, each with its own folder. Set `FOLDERS=mail-merge,forms` in `.env` and deploy. Each upload then names its folder, as `POST /upload?folder=forms`, and any other folder is refused. The Apps Script relay sends the `UPLOAD_FOLDER` Script Property.
 
 Folder names are lowercase letters, digits and dashes. Without `FOLDERS`, images go to `uploads/`.
 
@@ -147,9 +141,9 @@ Folder names are lowercase letters, digits and dashes. Without `FOLDERS`, images
 
 The service accepts several secrets separated by commas, so uploads keep working while you change it:
 
-1. Add a version to the secret holding `OLD,NEW`, and run `./deploy.sh`.
-2. Put the new secret in Script Properties.
-3. Add a version holding only `NEW`, and run `./deploy.sh` again.
+1. Set `UPLOAD_SECRET=OLD,NEW` in `.env`, and run `./deploy.sh`.
+2. Put the new secret in Script Properties, or wherever your server keeps it.
+3. Set `UPLOAD_SECRET=NEW`, and run `./deploy.sh` again.
 
 ## Run it locally
 
@@ -161,8 +155,4 @@ npm install
 npm test
 ```
 
-The tests use a stand-in bucket, so they need no Google Cloud account. To run against a real bucket, sign in with `gcloud auth application-default login`, then:
-
-```bash
-BUCKET=my-email-images UPLOAD_SECRET=$(openssl rand -hex 32) npm start
-```
+The tests use a stand-in bucket, so they need no Google Cloud account. To run against a real bucket, sign in with `gcloud auth application-default login`, then run `npm start`. It reads `BUCKET` and `UPLOAD_SECRET` from `.env`.

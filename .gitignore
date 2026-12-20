@@ -1,5 +1,5 @@
 node_modules
-deploy.env
+.env
 .DS_Store
 
 # AI agent skills and worktrees, local to each machine
