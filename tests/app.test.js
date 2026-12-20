@@ -56,7 +56,7 @@ describe('upload server', () => {
     // Browsers can't call it: no CORS headers
     assert.equal(response.headers.get('access-control-allow-origin'), null);
     const { url: imageUrl } = await response.json();
-    assert.match(imageUrl, /^https:\/\/storage\.googleapis\.com\/example-bucket\/uploads\/[0-9a-f-]{36}\.png$/);
+    assert.match(imageUrl, /^https:\/\/storage\.googleapis\.com\/example-bucket\/[0-9a-f-]{36}\.png$/);
     const last = saved.at(-1);
     assert.equal(imageUrl.endsWith(last.name), true);
     assert.equal(last.options.contentType, 'image/png');
@@ -112,8 +112,8 @@ describe('upload server', () => {
   });
 
   it('moves the date of our images forward and skips other URLs', async () => {
-    const ours = 'https://storage.googleapis.com/example-bucket/uploads/3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png';
-    const gone = 'https://storage.googleapis.com/example-bucket/uploads/00000000-0000-0000-0000-000000000000.jpg';
+    const ours = 'https://storage.googleapis.com/example-bucket/3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png';
+    const gone = 'https://storage.googleapis.com/example-bucket/00000000-0000-0000-0000-000000000000.jpg';
     const response = await fetch(`${url}/touch`, {
       method: 'POST',
       headers: { Authorization: 'Bearer good', 'Content-Type': 'application/json' },
@@ -122,7 +122,9 @@ describe('upload server', () => {
           ours,
           `${ours}?v=2`, // the same image
           gone, // already deleted
-          'https://storage.googleapis.com/other-bucket/uploads/3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png',
+          'https://storage.googleapis.com/other-bucket/3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png',
+          // Not a name the service gives out, so not one of its images
+          'https://storage.googleapis.com/example-bucket/uploads/3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png',
           'https://storage.googleapis.com/example-bucket/private/secret.png',
           'https://example.com/photo.png',
         ],
@@ -132,7 +134,7 @@ describe('upload server', () => {
     assert.deepEqual(await response.json(), { touched: 1 });
     assert.deepEqual(
       touched.map(({ name }) => name),
-      ['uploads/3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png']
+      ['3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png']
     );
     assert.ok(Math.abs(Date.parse(touched[0].metadata.customTime) - Date.now()) < 5000);
   });
@@ -144,58 +146,5 @@ describe('upload server', () => {
       body: JSON.stringify({ urls: [] }),
     });
     assert.equal(response.status, 401);
-  });
-});
-
-describe('folders', () => {
-  let folderServer;
-  let folderUrl;
-
-  before(async () => {
-    const app = createApp({ bucket, folders: ['mail-merge', 'forms'], authorize: async () => ({ caller: 'server' }) });
-    folderServer = app.listen(0);
-    await new Promise((resolve) => folderServer.once('listening', resolve));
-    folderUrl = `http://127.0.0.1:${folderServer.address().port}`;
-  });
-
-  after(() => folderServer.close());
-
-  const uploadTo = (query) => fetch(`${folderUrl}/upload${query}`, { method: 'POST', body: PNG });
-
-  it('stores an image in the folder it names', async () => {
-    const response = await uploadTo('?folder=forms');
-    assert.equal(response.status, 200);
-    assert.match((await response.json()).url, /\/example-bucket\/forms\/[0-9a-f-]{36}\.png$/);
-  });
-
-  it('refuses a folder not in the list, or none when there are several', async () => {
-    for (const query of ['?folder=other', '?folder=../uploads', '']) {
-      const response = await uploadTo(query);
-      assert.equal(response.status, 400);
-      assert.deepEqual(await response.json(), { error: 'The upload folder is not allowed.' });
-    }
-  });
-
-  it('touches images in any of its folders only', async () => {
-    const id = '3f9c1e2a-1b2c-4d5e-8f90-123456789abc.png';
-    touched.length = 0;
-    const response = await fetch(`${folderUrl}/touch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        urls: ['mail-merge', 'forms', 'uploads'].map(
-          (folder) => `https://storage.googleapis.com/example-bucket/${folder}/${id}`
-        ),
-      }),
-    });
-    assert.deepEqual(await response.json(), { touched: 2 });
-    assert.deepEqual(
-      touched.map(({ name }) => name),
-      [`mail-merge/${id}`, `forms/${id}`]
-    );
-  });
-
-  it('refuses a folder name that is not letters, digits and dashes', () => {
-    assert.throws(() => createApp({ bucket, folders: ['a/b'], authorize: async () => null }), /Each folder/);
   });
 });

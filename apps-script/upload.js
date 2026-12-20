@@ -8,8 +8,5 @@
  * @param {{ type: string, data: string }} image The file's MIME type and its contents as base64
  */
 function uploadImage({ type, data }) {
-  // From Script Properties, not the page, so a user can't store images in another app's folder
-  const folder = PropertiesService.getScriptProperties().getProperty('UPLOAD_FOLDER');
-  const path = folder ? `/upload?folder=${encodeURIComponent(folder)}` : '/upload';
-  return callUploadService_(path, { contentType: type, payload: Utilities.base64Decode(data) });
+  return callUploadService_('/upload', { contentType: type, payload: Utilities.base64Decode(data) });
 }

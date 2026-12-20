@@ -4,11 +4,11 @@ export const MAX_TOUCH = 100; // images per /touch call
  * POST /touch: keep an email's images alive. Call it with the email's image URLs whenever it is saved or sent.
  * Each image's date moves to now, so the bucket's lifecycle rule counts from its last use, not its upload.
  * Answers { touched } with how many were updated; other URLs, and images already deleted, are skipped.
- * @param {{ bucket: import('@google-cloud/storage').Bucket, base: string, folders: string[] }} options
+ * @param {{ bucket: import('@google-cloud/storage').Bucket, base: string }} options
  */
-export const touchRoute = ({ bucket, base, folders }) => {
+export const touchRoute = ({ bucket, base }) => {
   // The object name for one of our image URLs, or null for any other URL
-  const namePattern = new RegExp(`^(${folders.join('|')})/[0-9a-f-]{36}\\.(png|jpg|gif|webp)$`);
+  const namePattern = /^[0-9a-f-]{36}\.(png|jpg|gif|webp)$/;
   const nameOf = (url) => {
     if (typeof url !== 'string' || !url.startsWith(`${base}/`)) return null;
     const name = url.slice(base.length + 1).split(/[?#]/)[0];

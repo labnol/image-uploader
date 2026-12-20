@@ -16,7 +16,6 @@ Apps Script functions for an add-on that uses the editor. They pass its images t
    | `UPLOAD_SERVICE_URL` | The URL `deploy.sh` prints, without `/upload`                      |
    | `UPLOAD_SECRET`      | `UPLOAD_SECRET` from the service's `.env`. Keep it only here.      |
    | `IMAGE_BASE_URL`     | `https://storage.googleapis.com/BUCKET`, or your `PUBLIC_BASE_URL` |
-   | `UPLOAD_FOLDER`      | Optional: this add-on's folder, when the service sets `FOLDERS`    |
 
 3. If your manifest lists `oauthScopes`, add `https://www.googleapis.com/auth/script.external_request`.
 

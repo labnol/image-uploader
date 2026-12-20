@@ -3,17 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { detectImage, prepareImage } from './images.js';
 
 /**
- * POST /upload?folder=<name>: takes an image as the raw request body, stores it in that folder and answers
- * { url, width, height }. The folder can be left out when only one is allowed.
- * @param {{ bucket: import('@google-cloud/storage').Bucket, base: string, folders: string[], maxWidth: number }} options
+ * POST /upload: takes an image as the raw request body, stores it at the root of the bucket and answers
+ * { url, width, height }.
+ * @param {{ bucket: import('@google-cloud/storage').Bucket, base: string, maxWidth: number }} options
  */
 export const uploadRoute =
-  ({ bucket, base, folders, maxWidth }) =>
+  ({ bucket, base, maxWidth }) =>
   async (request, response) => {
-    // With several folders, guessing one would file the image under the wrong app
-    const folder = request.query.folder ?? (folders.length === 1 ? folders[0] : undefined);
-    if (!folders.includes(folder)) return response.status(400).json({ error: 'The upload folder is not allowed.' });
-
     const detected = detectImage(request.body);
     if (!detected) return response.status(415).json({ error: 'Please upload a PNG, JPEG, GIF or WebP image.' });
 
@@ -26,7 +22,7 @@ export const uploadRoute =
     }
 
     // A random name: nobody can guess other people's images, and two uploads never collide
-    const name = `${folder}/${randomUUID()}.${image.extension}`;
+    const name = `${randomUUID()}.${image.extension}`;
     await bucket.file(name).save(image.bytes, {
       resumable: false,
       contentType: image.type,

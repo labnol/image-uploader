@@ -29,7 +29,6 @@ SERVICE_ACCOUNT="${SERVICE_ACCOUNT:-email-images@${PROJECT}.iam.gserviceaccount.
 MAX_INSTANCES="${MAX_INSTANCES:-10}"
 
 env_vars="^|^BUCKET=${BUCKET}|UPLOAD_SECRET=${UPLOAD_SECRET}"
-[[ -n "${FOLDERS:-}" ]] && env_vars+="|FOLDERS=${FOLDERS}"
 [[ -n "${PUBLIC_BASE_URL:-}" ]] && env_vars+="|PUBLIC_BASE_URL=${PUBLIC_BASE_URL}"
 [[ -n "${MAX_WIDTH:-}" ]] && env_vars+="|MAX_WIDTH=${MAX_WIDTH}"
 [[ -n "${MAX_UPLOAD_MB:-}" ]] && env_vars+="|MAX_UPLOAD_MB=${MAX_UPLOAD_MB}"
