@@ -33,49 +33,53 @@ Apps Script could write to the bucket by itself, but it can't decode images. It 
 
 ## Set up
 
-Replace `PROJECT`, `REGION` and `BUCKET` with your own.
-
-**1. Create the bucket.** Email clients load images without signing in, so anyone with an image's URL can open it. Use this bucket only for email images.
-
-```bash
-gcloud storage buckets create gs://BUCKET --project=PROJECT --location=REGION --uniform-bucket-level-access
-```
-
-```bash
-gcloud storage buckets add-iam-policy-binding gs://BUCKET --member=allUsers --role=roles/storage.legacyObjectReader
-```
-
-This role lets anyone open an image but not list the bucket. Don't use `roles/storage.objectViewer`, which also allows listing.
-
-**2. Delete unused images.** This rule deletes images in `uploads/` a year after they were last used. To change the time, edit `daysSinceCustomTime` in `lifecycle.json`, and with [folders](#one-folder-per-app), list each one in `matchesPrefix`. Old sent emails show a broken image once theirs is deleted.
-
-The command replaces the bucket's lifecycle rules. For a bucket that already has some, add them to `lifecycle.json` first.
-
-```bash
-gcloud storage buckets update gs://BUCKET --lifecycle-file=lifecycle.json
-```
-
-**3. Create a service account.** It can add files and change their dates, but not read, list or delete them.
-
-```bash
-gcloud iam service-accounts create email-images --project=PROJECT
-```
-
-```bash
-gcloud iam roles create emailImages --project=PROJECT --title="Email images" --permissions=storage.objects.create,storage.objects.update
-```
-
-```bash
-gcloud storage buckets add-iam-policy-binding gs://BUCKET --member=serviceAccount:email-images@PROJECT.iam.gserviceaccount.com --role=projects/PROJECT/roles/emailImages
-```
-
-**4. Fill in `.env`.** Copy the example, then fill in your project, region and bucket. Set `UPLOAD_SECRET` to the output of `openssl rand -hex 32`. Git and `gcloud` both ignore `.env`, so it's neither committed nor uploaded with the code.
+**1. Fill in `.env`.** Copy the example, then fill in your project, region and bucket. Set `UPLOAD_SECRET` to the output of `openssl rand -hex 32`. Git and `gcloud` both ignore `.env`, so it's neither committed nor uploaded with the code.
 
 ```bash
 cp .env.example .env
 ```
 
+Load it into your shell, so the commands below use its values. Run it again in a new terminal, or after you change `.env`.
+
+```bash
+source .env
+```
+
 `deploy.sh` sets the secret as an environment variable on the service, so anyone who can view the service in the Cloud console can read it. Keep that access to the people who manage the service.
+
+**2. Create the bucket.** Email clients load images without signing in, so anyone with an image's URL can open it. Use this bucket only for email images.
+
+```bash
+gcloud storage buckets create "gs://$BUCKET" --project="$PROJECT" --location="$REGION" --uniform-bucket-level-access
+```
+
+```bash
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member=allUsers --role=roles/storage.legacyObjectReader
+```
+
+This role lets anyone open an image but not list the bucket. Don't use `roles/storage.objectViewer`, which also allows listing.
+
+**3. Delete unused images.** This rule deletes images in `uploads/` a year after they were last used. To change the time, edit `daysSinceCustomTime` in `lifecycle.json`, and with [folders](#one-folder-per-app), list each one in `matchesPrefix`. Old sent emails show a broken image once theirs is deleted.
+
+The command replaces the bucket's lifecycle rules. For a bucket that already has some, add them to `lifecycle.json` first.
+
+```bash
+gcloud storage buckets update "gs://$BUCKET" --lifecycle-file=lifecycle.json
+```
+
+**4. Create a service account.** It can add files and change their dates, but not read, list or delete them.
+
+```bash
+gcloud iam service-accounts create email-images --project="$PROJECT"
+```
+
+```bash
+gcloud iam roles create emailImages --project="$PROJECT" --title="Email images" --permissions=storage.objects.create,storage.objects.update
+```
+
+```bash
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:email-images@$PROJECT.iam.gserviceaccount.com" --role="projects/$PROJECT/roles/emailImages"
+```
 
 **5. Deploy.**
 
