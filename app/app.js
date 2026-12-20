@@ -38,7 +38,7 @@ export const createApp = ({ bucket, authorize, publicBaseUrl, maxWidth = MAX_WID
     return next();
   };
 
-  app.get('/healthz', (_request, response) => response.send('ok'));
+  app.get('/health', (_request, response) => response.send('ok'));
 
   // Check who is calling before reading the body
   app.post(

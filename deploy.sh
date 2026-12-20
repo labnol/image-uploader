@@ -56,4 +56,4 @@ url="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$R
 echo
 echo "Upload: ${url}/upload"
 echo "Touch:  ${url}/touch"
-curl -fsS "${url}/healthz" >/dev/null && echo "Health check passed"
+curl -fsS "${url}/health" >/dev/null && echo "Health check passed"
