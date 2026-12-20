@@ -11,7 +11,7 @@
   "type": "module",
   "main": "app/index.js",
   "scripts": {
-    "start": "node app/index.js",
+    "start": "node --env-file-if-exists=.env app/index.js",
     "test": "node --test",
     "lint": "eslint .",
     "format": "prettier --write .",

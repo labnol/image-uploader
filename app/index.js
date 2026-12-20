@@ -10,7 +10,7 @@ const list = (value) =>
     .filter(Boolean);
 
 const { BUCKET, PUBLIC_BASE_URL, MAX_WIDTH, MAX_UPLOAD_MB, PORT = '8080' } = process.env;
-// One secret, or several separated by commas while one replaces another. On Cloud Run it comes from Secret Manager.
+// One secret, or several separated by commas while one replaces another. From .env: deploy.sh sets it on Cloud Run.
 const secrets = list(process.env.UPLOAD_SECRET);
 
 if (!BUCKET || !secrets.length) {
