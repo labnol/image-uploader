@@ -145,6 +145,8 @@ The service accepts several secrets separated by commas, so uploads keep working
 2. Put the new secret in Script Properties, or wherever your server keeps it.
 3. Set `UPLOAD_SECRET=NEW`, and run `./deploy.sh` again.
 
+Each older revision of the service keeps the secret it was deployed with. To remove an old secret for good, delete those revisions in the Cloud console.
+
 ## Run it locally
 
 ```bash
@@ -155,4 +157,4 @@ npm install
 npm test
 ```
 
-The tests use a stand-in bucket, so they need no Google Cloud account. To run against a real bucket, sign in with `gcloud auth application-default login`, then run `npm start`. It reads `BUCKET` and `UPLOAD_SECRET` from `.env`.
+The tests use a stand-in bucket, so they need no Google Cloud account. To run against a real bucket, sign in with `gcloud auth application-default login`, copy `.env.example` to `.env`, fill in `BUCKET` and `UPLOAD_SECRET`, and run `npm start`.

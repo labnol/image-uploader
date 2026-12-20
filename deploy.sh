@@ -11,8 +11,11 @@ cd "$(dirname "$0")"
 
 if [[ -f .env ]]; then
   # Values already in the environment win over the file
-  while IFS='=' read -r name value; do
+  # "|| -n" keeps a last line that has no newline
+  while IFS='=' read -r name value || [[ -n "$name" ]]; do
     [[ -z "$name" || "$name" == \#* ]] && continue
+    # Drop one pair of quotes, as npm start's node --env-file does, so both read the same value
+    [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]] && value="${BASH_REMATCH[1]}"
     [[ -z "${!name:-}" ]] && export "$name=$value"
   done < .env
 fi
