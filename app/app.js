@@ -17,24 +17,11 @@ export const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
  * @param {import('@google-cloud/storage').Bucket} options.bucket Where images go. Its objects must be publicly
  *   readable, because email clients load them without signing in.
  * @param {(request: import('express').Request) => Promise<object | null>} options.authorize The caller, or null to refuse
- * @param {string[]} [options.folders=['uploads']] Folders in the bucket an upload may go to, such as one per app. With
- *   several, each upload names its own as ?folder=; with one, it may leave it out.
  * @param {string} [options.publicBaseUrl] Base of the returned URLs; by default https://storage.googleapis.com/<bucket>
  * @param {number} [options.maxWidth=1200] Wider images are scaled down to this width
  * @param {number} [options.maxSize] Largest upload in bytes; 10 MB by default
  */
-export const createApp = ({
-  bucket,
-  authorize,
-  folders = ['uploads'],
-  publicBaseUrl,
-  maxWidth = MAX_WIDTH,
-  maxSize = MAX_IMAGE_SIZE,
-}) => {
-  // The names go into a pattern in touch.js, so letters, digits and dashes only
-  if (!folders.length || folders.some((folder) => !/^[a-z0-9][a-z0-9-]*$/.test(folder))) {
-    throw new Error('Each folder must be lowercase letters, digits and dashes');
-  }
+export const createApp = ({ bucket, authorize, publicBaseUrl, maxWidth = MAX_WIDTH, maxSize = MAX_IMAGE_SIZE }) => {
   const app = express();
   app.disable('x-powered-by');
   const base = (publicBaseUrl ?? `https://storage.googleapis.com/${bucket.name}`).replace(/\/+$/, '');
@@ -58,9 +45,9 @@ export const createApp = ({
     '/upload',
     allowed,
     express.raw({ type: () => true, limit: maxSize }),
-    uploadRoute({ bucket, base, folders, maxWidth })
+    uploadRoute({ bucket, base, maxWidth })
   );
-  app.post('/touch', allowed, express.json({ limit: '64kb' }), touchRoute({ bucket, base, folders }));
+  app.post('/touch', allowed, express.json({ limit: '64kb' }), touchRoute({ bucket, base }));
 
   // Too large, or anything else that went wrong: answer in the same { error } shape
   app.use((error, _request, response, _next) => {

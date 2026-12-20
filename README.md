@@ -13,7 +13,7 @@ sequenceDiagram
 
     Page->>Relay: uploadImage({ type, data })
     Relay->>Service: POST /upload, with the secret
-    Service->>Bucket: Save uploads/ID.png
+    Service->>Bucket: Save ID.png
     Service-->>Relay: { url, width, height }
     Relay-->>Page: { url, width, height }
     Note over Relay,Service: Each time the email is saved or sent
@@ -23,7 +23,7 @@ sequenceDiagram
 - **Who can call it:** only requests with the secret in `Authorization: Bearer <secret>`. It sends no CORS headers, so a web page can't call it.
 - **What it accepts:** PNG, JPEG, GIF and WebP up to 10 MB. The type is read from the file's bytes, so an SVG renamed `.png` is refused. Images over 40 million pixels are refused before they are decoded.
 - **What it changes:** images wider than 1200 px are scaled down, keeping any animation. Photos are turned upright and lose their metadata, including the GPS location. Anything else is stored byte for byte.
-- **Where:** `uploads/<random id>.<ext>`, or one [folder per app](#one-folder-per-app), cached for a year. The bucket can't be listed, so nobody can find another user's images.
+- **Where:** `<random id>.<ext>` at the root of the bucket, cached for a year. The bucket can't be listed, so nobody can find another user's images.
 - **How long:** a bucket rule deletes each image a year after it was last used. `POST /touch` with up to 100 image URLs marks them as used now.
 - **Errors:** `{ "error": "…" }`, with a message for the user.
 
@@ -59,7 +59,7 @@ gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member=allUsers -
 
 This role lets anyone open an image but not list the bucket. Don't use `roles/storage.objectViewer`, which also allows listing.
 
-**3. Delete unused images.** This rule deletes images in `uploads/` a year after they were last used. To change the time, edit `daysSinceCustomTime` in `lifecycle.json`, and with [folders](#one-folder-per-app), list each one in `matchesPrefix`. Old sent emails show a broken image once theirs is deleted.
+**3. Delete unused images.** This rule deletes each image in the bucket a year after it was last used. To change the time, edit `daysSinceCustomTime` in `lifecycle.json`. Old sent emails show a broken image once theirs is deleted.
 
 The command replaces the bucket's lifecycle rules. For a bucket that already has some, add them to `lifecycle.json` first.
 
@@ -93,13 +93,12 @@ Cloud Build builds the `Dockerfile`, so you don't need Docker. The service is de
 
 ### Settings
 
-| Variable          | Example                      |                                                                                         |
-| ----------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
-| `BUCKET`          | `my-email-images`            | Where images go.                                                                        |
-| `FOLDERS`         | `mail-merge,forms`           | Optional: the folders uploads may go to. See [One folder per app](#one-folder-per-app). |
-| `PUBLIC_BASE_URL` | `https://images.example.com` | Optional: a domain in front of the bucket, such as a load balancer with Cloud CDN.      |
-| `MAX_WIDTH`       | `1200`                       | Optional: wider images are scaled down to this many pixels.                             |
-| `MAX_UPLOAD_MB`   | `10`                         | Optional: the largest upload. Pass the same to the editor as `maxImageSize`.            |
+| Variable          | Example                      |                                                                                    |
+| ----------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
+| `BUCKET`          | `my-email-images`            | Where images go.                                                                   |
+| `PUBLIC_BASE_URL` | `https://images.example.com` | Optional: a domain in front of the bucket, such as a load balancer with Cloud CDN. |
+| `MAX_WIDTH`       | `1200`                       | Optional: wider images are scaled down to this many pixels.                        |
+| `MAX_UPLOAD_MB`   | `10`                         | Optional: the largest upload. Pass the same to the editor as `maxImageSize`.       |
 
 `deploy.sh` also reads `PROJECT`, `REGION` and `UPLOAD_SECRET`, and optionally `SERVICE` (default `email-images`), `SERVICE_ACCOUNT` and `MAX_INSTANCES` (default 10, to limit the cost of a flood).
 
@@ -110,7 +109,7 @@ A web app, such as a React app on Cloud Run, uploads through a route on its own 
 ```js
 // requireUser is your own sign-in check: without one, anyone could upload through this route
 app.post('/api/upload', requireUser, express.raw({ type: () => true, limit: '10mb' }), async (request, response) => {
-  const result = await fetch(`${process.env.UPLOAD_SERVICE_URL}/upload?folder=forms`, {
+  const result = await fetch(`${process.env.UPLOAD_SERVICE_URL}/upload`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.UPLOAD_SECRET}`, 'Content-Type': 'application/octet-stream' },
     body: request.body,
@@ -134,12 +133,6 @@ const uploadImage = async (file) => {
 ```
 
 To keep an email's images, have the server send `POST /touch` with the secret and `{ "urls": [...] }`, the email's image URLs, whenever the email is saved or sent.
-
-## One folder per app
-
-Several apps can share one service and bucket, each with its own folder. Set `FOLDERS=mail-merge,forms` in `.env` and deploy. Each upload then names its folder, as `POST /upload?folder=forms`, and any other folder is refused. The Apps Script relay sends the `UPLOAD_FOLDER` Script Property.
-
-Folder names are lowercase letters, digits and dashes. Without `FOLDERS`, images go to `uploads/`.
 
 ## Change the secret
 
